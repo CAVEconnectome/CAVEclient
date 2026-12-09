@@ -239,7 +239,7 @@ def get_table_name(info_file):
     """Get the table name from the info file dictionary"""
     seg_source = info_file.get("segmentation_source")
     if seg_source:
-        return seg_source.split("/")[-1]
+        return seg_source.rstrip("/").split("/")[-1]
     else:
         return "test_table"
 
