@@ -12,12 +12,11 @@ import numpy as np
 import pandas as pd
 import pyarrow as pa
 import pytz
-from cachetools import TTLCache, cached
-from cachetools.keys import hashkey
 from IPython.display import HTML
 from packaging.version import Version
 from requests import HTTPError
 
+from . import servermeta
 from .auth import AuthClient
 from .base import (
     BaseEncoder,
@@ -140,18 +139,6 @@ def string_format_timestamp(ts):
         return ts
 
 
-def _tables_metadata_key(matclient, *args, **kwargs):
-    if "version" in kwargs:
-        version = kwargs["version"]
-    else:
-        version = matclient.version
-    if "datastack_name" in kwargs:
-        datastack_name = kwargs["datastack_name"]
-    else:
-        datastack_name = matclient.datastack_name
-    return hashkey(datastack_name, version)
-
-
 direct_sql_error_msg = textwrap.dedent("""After CAVEclient v8.0.0 we changed to utilizing a different way
 of returning data from sql which does a better job of preserving types.\n
 This requires a server version >= 5.13.0 to work properly.\n
@@ -179,6 +166,7 @@ class MaterializationClient(ClientBase):
         pool_block=None,
         desired_resolution=None,
         over_client=None,
+        server_cache=None,
     ):
         """
         Parameters
@@ -216,6 +204,10 @@ class MaterializationClient(ClientBase):
             auth_header,
             fallback_version=2,
             verify=verify,
+            server_cache=server_cache,
+            max_retries=max_retries,
+            pool_maxsize=pool_maxsize,
+            pool_block=pool_block,
         )
 
         super(MaterializationClient, self).__init__(
@@ -229,6 +221,7 @@ class MaterializationClient(ClientBase):
             pool_maxsize=pool_maxsize,
             pool_block=pool_block,
             over_client=over_client,
+            server_cache=server_cache,
         )
         self._datastack_name = datastack_name
         self._version = version
@@ -331,9 +324,21 @@ class MaterializationClient(ClientBase):
         endpoint_mapping["datastack_name"] = datastack_name
         url = self._endpoints["versions"].format_map(endpoint_mapping)
         query_args = {"expired": expired}
-        response = self.session.get(url, params=query_args)
-        self.raise_for_status(response)
-        return response.json()
+
+        def _fetch():
+            response = self.session.get(url, params=query_args)
+            self.raise_for_status(response)
+            return response.json()
+
+        key = servermeta.datastack_key(
+            servermeta.CATEGORY_MAT_VERSIONS,
+            self._server_address,
+            datastack_name,
+            self.session.headers,
+            extra=(bool(expired),),
+            enabled=self._use_server_cache,
+        )
+        return servermeta.get_or_fetch(key, _fetch, enabled=self._use_server_cache)
 
     def get_tables(self, datastack_name=None, version: Optional[int] = None) -> list:
         """Gets a list of table names for a datastack
@@ -403,6 +408,7 @@ class MaterializationClient(ClientBase):
         if datastack_name is None:
             datastack_name = self.datastack_name
         if version is None:
+            # Resolve before keying: `self.version` may itself be a lookup.
             version = self.version
 
         endpoint_mapping = self.default_url_mapping
@@ -410,11 +416,22 @@ class MaterializationClient(ClientBase):
         endpoint_mapping["version"] = version
         url = self._endpoints["version_metadata"].format_map(endpoint_mapping)
 
-        response = self.session.get(url)
-        d = handle_response(response)
-        d["time_stamp"] = convert_timestamp(d["time_stamp"])
-        d["expires_on"] = convert_timestamp(d["expires_on"])
-        return d
+        def _fetch():
+            response = self.session.get(url)
+            d = handle_response(response)
+            d["time_stamp"] = convert_timestamp(d["time_stamp"])
+            d["expires_on"] = convert_timestamp(d["expires_on"])
+            return d
+
+        key = servermeta.datastack_key(
+            servermeta.CATEGORY_MAT_VERSION_METADATA,
+            self._server_address,
+            datastack_name,
+            self.session.headers,
+            extra=(int(version),),
+            enabled=self._use_server_cache,
+        )
+        return servermeta.get_or_fetch(key, _fetch, enabled=self._use_server_cache)
 
     def get_timestamp(
         self, version: Optional[int] = None, datastack_name: str = None
@@ -437,7 +454,6 @@ class MaterializationClient(ClientBase):
         meta = self.get_version_metadata(version=version, datastack_name=datastack_name)
         return convert_timestamp(meta["time_stamp"])
 
-    @cached(cache=TTLCache(maxsize=100, ttl=60 * 60 * 12))
     def get_versions_metadata(self, datastack_name=None, expired=False) -> list[dict]:
         """Get the metadata for all the versions that are presently available and valid
 
@@ -460,14 +476,25 @@ class MaterializationClient(ClientBase):
         endpoint_mapping["datastack_name"] = datastack_name
         url = self._endpoints["versions_metadata"].format_map(endpoint_mapping)
         query_args = {"expired": expired}
-        response = self.session.get(url, params=query_args)
-        d = handle_response(response)
-        for md in d:
-            md["time_stamp"] = convert_timestamp(md["time_stamp"])
-            md["expires_on"] = convert_timestamp(md["expires_on"])
-        return d
 
-    @cached(cache=TTLCache(maxsize=100, ttl=60 * 60 * 12))
+        def _fetch():
+            response = self.session.get(url, params=query_args)
+            d = handle_response(response)
+            for md in d:
+                md["time_stamp"] = convert_timestamp(md["time_stamp"])
+                md["expires_on"] = convert_timestamp(md["expires_on"])
+            return d
+
+        key = servermeta.datastack_key(
+            servermeta.CATEGORY_MAT_VERSIONS_METADATA,
+            self._server_address,
+            datastack_name,
+            self.session.headers,
+            extra=(bool(expired),),
+            enabled=self._use_server_cache,
+        )
+        return servermeta.get_or_fetch(key, _fetch, enabled=self._use_server_cache)
+
     def get_table_metadata(
         self,
         table_name: str,
@@ -503,16 +530,26 @@ class MaterializationClient(ClientBase):
         endpoint_mapping["datastack_name"] = datastack_name
         endpoint_mapping["table_name"] = table_name
         endpoint_mapping["version"] = version
-
         url = self._endpoints["metadata"].format_map(endpoint_mapping)
 
-        response = self.session.get(url)
-        metadata_d = handle_response(response, log_warning=log_warning)
-        vx = metadata_d.pop("voxel_resolution_x", None)
-        vy = metadata_d.pop("voxel_resolution_y", None)
-        vz = metadata_d.pop("voxel_resolution_z", None)
-        metadata_d["voxel_resolution"] = [vx, vy, vz]
-        return metadata_d
+        def _fetch():
+            response = self.session.get(url)
+            metadata_d = handle_response(response, log_warning=log_warning)
+            vx = metadata_d.pop("voxel_resolution_x", None)
+            vy = metadata_d.pop("voxel_resolution_y", None)
+            vz = metadata_d.pop("voxel_resolution_z", None)
+            metadata_d["voxel_resolution"] = [vx, vy, vz]
+            return metadata_d
+
+        key = servermeta.datastack_key(
+            servermeta.CATEGORY_TABLE_METADATA,
+            self._server_address,
+            datastack_name,
+            self.session.headers,
+            extra=(int(version), table_name),
+            enabled=self._use_server_cache,
+        )
+        return servermeta.get_or_fetch(key, _fetch, enabled=self._use_server_cache)
 
     def _format_query_components(
         self,
@@ -1874,7 +1911,6 @@ class MaterializationClient(ClientBase):
         return self._views
 
     @_check_version_compatibility(method_api_constraint=">=3.0.0")
-    @cached(cache=TTLCache(maxsize=100, ttl=60 * 60 * 12), key=_tables_metadata_key)
     def get_tables_metadata(
         self,
         datastack_name=None,
@@ -1905,17 +1941,27 @@ class MaterializationClient(ClientBase):
         endpoint_mapping = self.default_url_mapping
         endpoint_mapping["datastack_name"] = datastack_name
         endpoint_mapping["version"] = version
-
         url = self._endpoints["all_tables_metadata"].format_map(endpoint_mapping)
 
-        response = self.session.get(url)
-        all_metadata = handle_response(response, log_warning=log_warning)
-        for metadata_d in all_metadata:
-            vx = metadata_d.pop("voxel_resolution_x", None)
-            vy = metadata_d.pop("voxel_resolution_y", None)
-            vz = metadata_d.pop("voxel_resolution_z", None)
-            metadata_d["voxel_resolution"] = [vx, vy, vz]
-        return all_metadata
+        def _fetch():
+            response = self.session.get(url)
+            all_metadata = handle_response(response, log_warning=log_warning)
+            for metadata_d in all_metadata:
+                vx = metadata_d.pop("voxel_resolution_x", None)
+                vy = metadata_d.pop("voxel_resolution_y", None)
+                vz = metadata_d.pop("voxel_resolution_z", None)
+                metadata_d["voxel_resolution"] = [vx, vy, vz]
+            return all_metadata
+
+        key = servermeta.datastack_key(
+            servermeta.CATEGORY_TABLES_METADATA,
+            self._server_address,
+            datastack_name,
+            self.session.headers,
+            extra=(int(version),),
+            enabled=self._use_server_cache,
+        )
+        return servermeta.get_or_fetch(key, _fetch, enabled=self._use_server_cache)
 
     @_check_version_compatibility(
         kwarg_use_constraints={
@@ -2598,8 +2644,10 @@ class MaterializationClient(ClientBase):
         endpoint_mapping = self.default_url_mapping
         endpoint_mapping["datastack_name"] = datastack_name
         endpoint_mapping["table_name"] = table_name
-        anno_url = self._endpoints["neuroglancer_annotation_path"].format_map(endpoint_mapping)
-        
+        anno_url = self._endpoints["neuroglancer_annotation_path"].format_map(
+            endpoint_mapping
+        )
+
         if for_neuroglancer:
             anno_url = "precomputed://middleauth+" + anno_url
         return anno_url
@@ -2618,7 +2666,7 @@ class MaterializationClient(ClientBase):
         response = self.session.get(info_url, verify=self.verify)
         self.raise_for_status(response)
         return response.json()
-    
+
     def neuroglancer_segprop_path(
         self,
         table_name: str,
@@ -2635,8 +2683,10 @@ class MaterializationClient(ClientBase):
         endpoint_mapping["datastack_name"] = datastack_name
         endpoint_mapping["table_name"] = table_name
         endpoint_mapping["version"] = materialization_version
-        segprop_url = self._endpoints["neuroglancer_segprop_path"].format_map(endpoint_mapping)
-        
+        segprop_url = self._endpoints["neuroglancer_segprop_path"].format_map(
+            endpoint_mapping
+        )
+
         if for_neuroglancer:
             segprop_url = "precomputed://middleauth+" + segprop_url
         return segprop_url

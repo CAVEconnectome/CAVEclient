@@ -41,6 +41,7 @@ class AnnotationClient(ClientBase):
         pool_block=None,
         over_client=None,
         schema_client=None,
+        server_cache=None,
     ):
         """
         Parameters
@@ -85,6 +86,10 @@ class AnnotationClient(ClientBase):
             annotation_api_versions,
             auth_header,
             verify=verify,
+            server_cache=server_cache,
+            max_retries=max_retries,
+            pool_maxsize=pool_maxsize,
+            pool_block=pool_block,
         )
 
         super(AnnotationClient, self).__init__(
@@ -98,6 +103,7 @@ class AnnotationClient(ClientBase):
             pool_maxsize=pool_maxsize,
             pool_block=pool_block,
             over_client=over_client,
+            server_cache=server_cache,
         )
 
         self._aligned_volume_name = aligned_volume_name

@@ -1,17 +1,46 @@
-from cachetools import TTLCache, cached, keys
+"""Convenience constructor for a client that reuses cached server metadata.
+
+`CachedClient` is a one-line way to opt a single client into the process-wide
+cache described in `caveclient.servermeta` without changing the process-wide
+configuration. To turn it on for every client instead:
+
+    from caveclient import enable_server_cache
+
+    enable_server_cache()
+"""
+
+from cachetools import keys
 
 from caveclient import CAVEclient
 
-info_cache_cache = TTLCache(maxsize=32, ttl=3600)
-
 
 def server_key(datastack_name, server_address, **kwargs):
-    key = keys.hashkey(datastack_name, server_address)
-    return key
+    """Cache key for a datastack's info payload, ignoring the auth token.
+
+    Retained for callers that imported it; the cache itself now lives in
+    `caveclient.servermeta`.
+    """
+    return keys.hashkey(datastack_name, server_address)
 
 
-@cached(info_cache_cache, key=server_key)
-def stored_info_cache(datastack_name, server_address, **kwargs):
+def stored_info_cache(datastack_name, server_address=None, **kwargs):
+    """Get a datastack's info payload, reusing a cached copy when available.
+
+    Parameters
+    ----------
+    datastack_name : str
+        Name of the datastack.
+    server_address : str, optional
+        Global server address. If None, uses the default.
+
+    Returns
+    -------
+    dict
+        An info cache dictionary suitable for passing to `CAVEclient` as
+        `info_cache`.
+    """
+    kwargs.pop("info_cache", None)
+    kwargs["server_cache"] = True
     client = CAVEclient(
         datastack_name=datastack_name, server_address=server_address, **kwargs
     )
@@ -19,21 +48,41 @@ def stored_info_cache(datastack_name, server_address, **kwargs):
 
 
 def CachedClient(datastack_name, server_address=None, **kwargs):
-    """Initialize a CAVE client using a cached version of the info service information with a 1 hour time to live.
+    """Initialize a CAVE client that reuses cached server metadata.
+
+    The info payload, API versions and service versions are cached process-wide
+    and shared across auth tokens, so building many
+    clients for the same datastack performs the underlying lookups once rather
+    than once per client.
+
+    Because the cache is shared, a caller whose token would be refused by the
+    info service still receives a client and the cached info payload. Use this
+    only where datastack authorization has already been checked, such as in a
+    service endpoint behind an authorization decorator; see the warning on
+    [caveclient.enable_server_cache][].
 
     Parameters
     ----------
-    datastack_name : string
-        Datastack name
-    server_address : string or None
-        Local server address
-    All additional keyword arguments are passed to the CAVEclient.
+    datastack_name : str
+        Name of the datastack.
+    server_address : str, optional
+        Global server address. If None, uses the default.
+    **kwargs
+        Additional arguments passed to `CAVEclient`.
 
     Returns
     -------
     CAVEclient
+        A client configured to use cached server metadata.
+
+    See Also
+    --------
+    [caveclient.enable_server_cache][]
     """
-    kwargs["info_cache"] = stored_info_cache(datastack_name, server_address, **kwargs)
+    kwargs.setdefault("server_cache", True)
     return CAVEclient(
         datastack_name=datastack_name, server_address=server_address, **kwargs
     )
+
+
+__all__ = ["CachedClient", "stored_info_cache", "server_key"]

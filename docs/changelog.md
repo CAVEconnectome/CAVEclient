@@ -1,6 +1,84 @@
 ---
 title: Changelog
 ---
+## 8.3.0 (unreleased)
+
+- Server metadata -- the software version a service reports, the API versions it
+    speaks, and a datastack's info payload -- can now be cached process-wide, so
+    that building many clients against the same deployment performs each lookup
+    once rather than once per client. This is aimed at a service endpoint that
+    builds a client per request, or a worker that builds one per task.
+
+    Caching of those construction-time lookups is **opt-in** and off by default.
+    Enable it once at startup:
+
+    ```python
+    from caveclient import enable_server_cache
+
+    enable_server_cache()
+    ```
+
+    Entries are shared across auth tokens, since they describe the deployment
+    rather than the user. **Enable this only where datastack authorization is
+    already checked before a client is built**, such as an endpoint behind an
+    authorization decorator that uses the client to reach other services: with
+    the cache warm, a caller whose token lacks access still gets a client and
+    can read the cached info payload and materialization version history. Pass
+    `token_scoped=True` if tokens in one process have different permissions on
+    the same datastack. Concurrent lookups of the same cold value are collapsed
+    into a single request. Failed lookups are never cached, so a momentary
+    outage cannot pin a degraded answer.
+
+    Two lifetimes cover everything: `ttl_slow` (twelve hours by default) for
+    values that change only on deployment or reconfiguration, and `ttl_fast`
+    (ten minutes) for the list of materialization versions and their metadata.
+    `disable_server_cache()` turns caching off and drops entries. Use
+    `caveclient.invalidate_server_cache()` to drop everything, or
+    `invalidate_server_cache(server_address=...)` for one server, after a
+    stale-metadata error rather than waiting out the lifetime.
+    `caveclient.refresh_server_cache(client)` does the same and then rebuilds the client's
+    sub-clients, so API version negotiation is repeated; references held to the
+    old sub-client objects are not updated. Individual clients can override the
+    process-wide switch with `CAVEclient(..., server_cache=True)`.
+
+- **A service's version is now looked up on first use rather than at client
+    construction.** Most code paths never read it, and fetching it eagerly cost a
+    blocking request for every sub-client built. `server_version` returns exactly
+    what it did before; only the timing of the request has changed. Constructing a
+    client for a datastack now issues one request instead of two, and an
+    unreachable service is reported on first use rather than at construction.
+
+- `_api_versions` now goes through the configured session, so API negotiation
+    during client construction respects the retry, backoff and connection-pool
+    settings from `set_session_defaults`. It previously used a bare request with no
+    timeout, which could block a caller indefinitely against an unresponsive host.
+    Both metadata requests now carry a thirty second timeout
+    (`caveclient.servermeta.METADATA_TIMEOUT`).
+
+- `CachedClient` is now simply a client built with `server_cache=True`. The
+    module-level `info_cache_cache` it used is gone; `server_key` and
+    `stored_info_cache` remain importable.
+
+- Fixed: a datastack's cached info payload was shared by reference between
+    clients, so a request for a specific `image_mirror` overwrote the entry every
+    other client was reading. Payloads are now copied, and mirror-specific requests
+    bypass the cache.
+
+- Fixed: `get_table_metadata` and `get_versions_metadata` keyed their
+    twelve-hour caches on the client instance, pinning whole client graphs --
+    sessions included -- for the lifetime of the entry. They, and
+    `get_tables_metadata`, now live in the process-wide store keyed on server,
+    datastack, version and table, and are memoized whether or not the cache is
+    enabled. With the cache off (the default, or `server_cache=False`), their
+    keys also carry the auth token, so one user's answer is never served to
+    another; previously `get_tables_metadata` was shared across tokens.
+
+- `get_versions_metadata` is now kept for ten minutes (`ttl_fast`) rather than
+    twelve hours, so a newly materialized or expired version is picked up
+    promptly -- including by `live_query`, which uses it to choose a base version.
+
+- Requires `cachetools >= 6.0.0`.
+
 ## 8.1.0 (March 13, 2026)
 - Added `fetch_skeletons()`: unified bulk retrieval of already-cached skeletons with a 500 root ID limit (vs. the 10-skeleton limit of `get_bulk_skeletons()`). Returns a plain `{root_id: skeleton}` dict; missing root IDs are simply absent. Requires server-side SkeletonService >= v0.22.51.
   - `method="server"` (default): root IDs are POSTed to the server, which decodes and returns skeletons. Supports both `"dict"` and `"swc"` output formats.
