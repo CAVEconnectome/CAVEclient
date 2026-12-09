@@ -15,9 +15,10 @@ once at startup:
 
     enable_server_cache()
 
-Materialization table and version metadata have always been cached for twelve
-hours and continue to be regardless of that switch; they are simply stored here
-now, so one reset and one token policy cover everything.
+Materialization table and version metadata have always been memoized, and
+continue to be regardless of that switch. With the switch off they are keyed by
+auth token, so one caller's answer is never served to another; with it on they
+are shared like everything else.
 
 Entries are deliberately shared across auth tokens, because the values they hold
 describe the deployment rather than the user. That sharing has a security
@@ -39,8 +40,8 @@ from cachetools import TTLCache, cached
 __all__ = [
     "enable_server_cache",
     "disable_server_cache",
-    "invalidate",
-    "refresh",
+    "invalidate_server_cache",
+    "refresh_server_cache",
 ]
 
 logger = logging.getLogger(__name__)
@@ -72,7 +73,9 @@ CATEGORIES = (
 SERVER_SCOPED = frozenset({CATEGORY_API_VERSIONS, CATEGORY_SERVER_VERSION})
 
 #: Categories cached regardless of `enabled`. These were cached before the
-#: registry existed, and a query issues one of these lookups per call.
+#: registry existed, and a query issues one of these lookups per call. When the
+#: cache is not enabled for a lookup, its key carries the token fingerprint, so
+#: entries are never shared between callers who did not opt in to sharing.
 ALWAYS_ON = frozenset(
     {
         CATEGORY_MAT_VERSIONS_METADATA,
@@ -81,9 +84,10 @@ ALWAYS_ON = frozenset(
     }
 )
 
-#: Categories that use `ttl_fast`: the list of materialization versions changes
-#: whenever a new version is materialized. Everything else uses `ttl_slow`.
-FAST_CHANGING = frozenset({CATEGORY_MAT_VERSIONS})
+#: Categories that use `ttl_fast`: the list of materialization versions, and the
+#: metadata listing those versions, change whenever a version is materialized or
+#: expires. Everything else uses `ttl_slow`.
+FAST_CHANGING = frozenset({CATEGORY_MAT_VERSIONS, CATEGORY_MAT_VERSIONS_METADATA})
 
 #: Seconds before a metadata request made while building a client gives up.
 #: Guards against a server that accepts connections but never answers, which
@@ -127,13 +131,14 @@ def enable_server_cache(
     ----------
     ttl_slow :
         Seconds to keep slow-changing values: API versions, service versions,
-        the datastack info payload, and table and version metadata. Twelve hours
-        by default, since these change only when a service is deployed or a
-        datastack is reconfigured, and `invalidate` or `refresh` covers those.
+        the datastack info payload, and table metadata. Twelve hours by default,
+        since these change only when a service is deployed or a datastack is
+        reconfigured, and `invalidate_server_cache` or `refresh_server_cache`
+        covers those.
     ttl_fast :
         Seconds to keep fast-changing values: the list of available
-        materialization versions, which grows as new versions are materialized.
-        Ten minutes by default.
+        materialization versions and their metadata, which change as versions
+        are materialized and expire. Ten minutes by default.
     token_scoped :
         Whether to key every datastack-scoped entry by auth token as well as by
         datastack. Off by default: one lookup is shared by every user in the
@@ -167,8 +172,8 @@ def enable_server_cache(
     See Also
     --------
     [caveclient.disable_server_cache][]
-    [caveclient.invalidate][]
-    [caveclient.refresh][]
+    [caveclient.invalidate_server_cache][]
+    [caveclient.refresh_server_cache][]
     """
     _settings.update(
         enabled=True,
@@ -184,8 +189,9 @@ def disable_server_cache() -> None:
     """Turn off process-wide caching of server metadata.
 
     Drops every cached entry and restores the default settings. Materialization
-    table and version metadata continue to be cached with the default
-    lifetimes, as they were before the cache existed.
+    table and version metadata continue to be memoized with the default
+    lifetimes, as they were before the cache existed, but keyed by auth token
+    so they are not shared between callers.
 
     See Also
     --------
@@ -209,20 +215,32 @@ def token_fingerprint(headers: Optional[Mapping]) -> str:
     return hashlib.sha256(_SALT + value.encode("utf-8")).hexdigest()[:16]
 
 
+def _is_enabled(enabled: Optional[bool]) -> bool:
+    """Resolve a client's `server_cache` setting against the process switch."""
+    return _settings["enabled"] if enabled is None else bool(enabled)
+
+
 def datastack_key(
     category: str,
     server_address: str,
     datastack: str,
     headers: Optional[Mapping] = None,
     extra: Tuple = (),
+    enabled: Optional[bool] = None,
 ) -> MetaKey:
     """Key for a datastack-scoped entry, applying the token policy in one place.
 
     `headers` are the session headers of the client making the lookup; only a
-    fingerprint of the token ever reaches the key, and only when `token_scoped`
-    is set.
+    fingerprint of the token ever reaches the key. It is included when
+    `token_scoped` is set, and for `ALWAYS_ON` categories whenever the cache is
+    not enabled for this lookup (`enabled` is the client's `server_cache`
+    setting), so that callers who never opted in to sharing are never served
+    one another's answers.
     """
-    if _settings["token_scoped"]:
+    scoped = _settings["token_scoped"] or (
+        category in ALWAYS_ON and not _is_enabled(enabled)
+    )
+    if scoped:
         extra = (token_fingerprint(headers),) + tuple(extra)
     return MetaKey(category, server_address, datastack, tuple(extra))
 
@@ -295,19 +313,17 @@ def get_or_fetch(key: MetaKey, fetch: Callable[[], Any], enabled=None) -> Any:
     """Return the cached value for `key`, calling `fetch` only if needed.
 
     `enabled` is a client's own `server_cache` setting: None follows the
-    process-wide switch, a bool forces it. Categories in `ALWAYS_ON`
-    ignore it.
+    process-wide switch, a bool forces it. Categories in `ALWAYS_ON` are
+    stored either way; build their keys with `datastack_key`, passing the same
+    `enabled`, so that they are token-scoped when caching is off.
 
     `fetch` must raise on failure rather than return a degraded value: exceptions
     are never cached, which is what keeps a transient outage from pinning a
     fallback. A definite answer that happens to be `None` -- a 404 from a server
     with no version endpoint, say -- is cached normally.
     """
-    if key.category not in ALWAYS_ON:
-        if enabled is None:
-            enabled = _settings["enabled"]
-        if not enabled:
-            return fetch()
+    if key.category not in ALWAYS_ON and not _is_enabled(enabled):
+        return fetch()
     _, _, getter = _get_storage()[key.category]
     value = getter(key, fetch)
     if key.category in SERVER_SCOPED:
@@ -315,7 +331,7 @@ def get_or_fetch(key: MetaKey, fetch: Callable[[], Any], enabled=None) -> Any:
     return copy.deepcopy(value)
 
 
-def invalidate(server_address: Optional[str] = None) -> int:
+def invalidate_server_cache(server_address: Optional[str] = None) -> int:
     """Drop cached server metadata so the next lookup goes upstream.
 
     Use this after a stale-metadata error to force a cold rebuild and retry,
@@ -359,7 +375,7 @@ _SUB_CLIENTS = (
 )
 
 
-def refresh(client=None, server_address: Optional[str] = None) -> int:
+def refresh_server_cache(client=None, server_address: Optional[str] = None) -> int:
     """Drop cached metadata and, given a client, immediately re-prime it.
 
     Invalidation alone cannot refetch, because the cache holds no credentials.
@@ -381,7 +397,7 @@ def refresh(client=None, server_address: Optional[str] = None) -> int:
     :
         Number of entries removed.
     """
-    removed = invalidate(server_address=server_address)
+    removed = invalidate_server_cache(server_address=server_address)
     if client is not None:
         built = [name for name in _SUB_CLIENTS if getattr(client, "_" + name, None)]
         for name in built:

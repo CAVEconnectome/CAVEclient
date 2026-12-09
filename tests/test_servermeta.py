@@ -279,11 +279,11 @@ class TestInvalidateAndRefresh:
         _build().chunkedgraph.server_version
         assert counter.count == 1
 
-        assert servermeta.invalidate(server_address=LOCAL) >= 1
+        assert servermeta.invalidate_server_cache(server_address=LOCAL) >= 1
         _build().chunkedgraph.server_version
         assert counter.count == 2
 
-        assert servermeta.invalidate() >= 1
+        assert servermeta.invalidate_server_cache() >= 1
         _build().chunkedgraph.server_version
         assert counter.count == 3
 
@@ -300,7 +300,7 @@ class TestInvalidateAndRefresh:
         client.info.server_version
         client.chunkedgraph.server_version
 
-        servermeta.invalidate(server_address=LOCAL)
+        servermeta.invalidate_server_cache(server_address=LOCAL)
         client = _build()
         client.info.server_version
         client.chunkedgraph.server_version
@@ -320,7 +320,7 @@ class TestInvalidateAndRefresh:
         before.server_version
         assert (apiv.call_count, version.call_count) == (1, 1)
 
-        servermeta.refresh(client)
+        servermeta.refresh_server_cache(client)
 
         assert client.chunkedgraph is not before
         assert (apiv.call_count, version.call_count) == (2, 2)
@@ -430,6 +430,106 @@ class TestTokenScoping:
         _build(token="a" * 32)
         _build(token="b" * 32)
         assert info.call_count == 2
+
+
+class TestAlwaysOnIsolation:
+    """Per-query materialization metadata is memoized even with caching off,
+    but must not be shared between tokens unless sharing was opted into."""
+
+    A = {"Authorization": "Bearer token-a"}
+    B = {"Authorization": "Bearer token-b"}
+
+    def _lookup(self, headers, enabled=None, calls=None):
+        key = servermeta.datastack_key(
+            servermeta.CATEGORY_TABLE_METADATA,
+            LOCAL,
+            STACK,
+            headers,
+            extra=(1, "t"),
+            enabled=enabled,
+        )
+        return servermeta.get_or_fetch(
+            key, lambda: calls.append(headers) or {}, enabled=enabled
+        )
+
+    def test_cache_off_scopes_entries_to_the_token(self):
+        calls = []
+        for headers in (self.A, self.A, self.B, self.B):
+            self._lookup(headers, calls=calls)
+        assert calls == [self.A, self.B]
+
+    def test_per_client_false_scopes_entries_to_the_token(self):
+        servermeta.enable_server_cache()
+        calls = []
+        for headers in (self.A, self.B):
+            self._lookup(headers, enabled=False, calls=calls)
+        assert len(calls) == 2
+
+    def test_cache_on_shares_entries_across_tokens(self, server_cache_on):
+        calls = []
+        for headers in (self.A, self.B):
+            self._lookup(headers, calls=calls)
+        assert len(calls) == 1
+
+    def test_non_always_on_keys_are_unaffected(self):
+        a = servermeta.datastack_key(servermeta.CATEGORY_INFO, GLOBAL, STACK, self.A)
+        b = servermeta.datastack_key(servermeta.CATEGORY_INFO, GLOBAL, STACK, self.B)
+        assert a == b
+
+
+class TestVersionsMetadataLifetime:
+    def test_versions_metadata_uses_the_fast_ttl(self, monkeypatch):
+        """A newly materialized or expired version must show up within
+        `ttl_fast`, not `ttl_slow`, even with caching off."""
+        now = [1000.0]
+        monkeypatch.setattr(servermeta, "_timer", lambda: now[0])
+        servermeta.disable_server_cache()  # rebuild storage with the timer
+        key = servermeta.datastack_key(
+            servermeta.CATEGORY_MAT_VERSIONS_METADATA, LOCAL, STACK, extra=(False,)
+        )
+        values = iter([["v1"], ["v1", "v2"]])
+        assert servermeta.get_or_fetch(key, lambda: next(values)) == ["v1"]
+        now[0] += 601
+        assert servermeta.get_or_fetch(key, lambda: next(values)) == ["v1", "v2"]
+
+
+class TestMockStartsClean:
+    def test_mock_construction_drops_memoized_metadata(self):
+        from caveclient.tools.testing import CAVEclientMock
+
+        key = MetaKey(servermeta.CATEGORY_TABLE_METADATA, LOCAL, STACK, ("t",))
+        servermeta.get_or_fetch(key, lambda: {"stale": True})
+        assert _cached_entries() == 1
+        CAVEclientMock(**datastack_dict)
+        assert _cached_entries() == 0
+
+
+class TestSignatures:
+    @pytest.mark.parametrize(
+        "path",
+        [
+            "caveclient.frameworkclient.CAVEclient",
+            "caveclient.frameworkclient.CAVEclientGlobal",
+            "caveclient.frameworkclient.CAVEclientFull",
+            "caveclient.annotationengine.AnnotationClient",
+            "caveclient.infoservice.InfoServiceClient",
+            "caveclient.l2cache.L2CacheClient",
+            "caveclient.chunkedgraph.ChunkedGraphClient",
+            "caveclient.materializationengine.MaterializationClient",
+            "caveclient.skeletonservice.SkeletonClient",
+            "caveclient.jsonservice.JSONService",
+            "caveclient.emannotationschemas.SchemaClient",
+        ],
+    )
+    def test_server_cache_is_appended_so_positional_calls_still_work(self, path):
+        import importlib
+        import inspect
+
+        module, name = path.rsplit(".", 1)
+        cls = getattr(importlib.import_module(module), name)
+        target = cls if name == "CAVEclient" else cls.__init__
+        params = list(inspect.signature(target).parameters)
+        assert params[-1] == "server_cache"
 
 
 class TestLaziness:
@@ -695,6 +795,16 @@ class TestPickling:
         assert version.call_count == 0
         assert copy_.chunkedgraph.server_version == Version("2.999.0")
         assert version.call_count == 1
+
+    @responses.activate
+    def test_a_client_pickled_before_laziness_still_resolves(self):
+        _stub_info()
+        _stub_cg_apiv()
+        responses.add(responses.GET, CG_VERSION_URL, json="2.999.0", status=200)
+        cg = _build().chunkedgraph
+        # Simulate an object unpickled from an older release.
+        del cg.__dict__["_ClientBase__server_version"]
+        assert cg.server_version == Version("2.999.0")
 
 
 @pytest.mark.skipif(not hasattr(os, "fork"), reason="requires os.fork")

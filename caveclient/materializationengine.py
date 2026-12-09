@@ -336,6 +336,7 @@ class MaterializationClient(ClientBase):
             datastack_name,
             self.session.headers,
             extra=(bool(expired),),
+            enabled=self._use_server_cache,
         )
         return servermeta.get_or_fetch(key, _fetch, enabled=self._use_server_cache)
 
@@ -428,6 +429,7 @@ class MaterializationClient(ClientBase):
             datastack_name,
             self.session.headers,
             extra=(int(version),),
+            enabled=self._use_server_cache,
         )
         return servermeta.get_or_fetch(key, _fetch, enabled=self._use_server_cache)
 
@@ -489,8 +491,9 @@ class MaterializationClient(ClientBase):
             datastack_name,
             self.session.headers,
             extra=(bool(expired),),
+            enabled=self._use_server_cache,
         )
-        return servermeta.get_or_fetch(key, _fetch)
+        return servermeta.get_or_fetch(key, _fetch, enabled=self._use_server_cache)
 
     def get_table_metadata(
         self,
@@ -544,8 +547,9 @@ class MaterializationClient(ClientBase):
             datastack_name,
             self.session.headers,
             extra=(int(version), table_name),
+            enabled=self._use_server_cache,
         )
-        return servermeta.get_or_fetch(key, _fetch)
+        return servermeta.get_or_fetch(key, _fetch, enabled=self._use_server_cache)
 
     def _format_query_components(
         self,
@@ -1955,8 +1959,9 @@ class MaterializationClient(ClientBase):
             datastack_name,
             self.session.headers,
             extra=(int(version),),
+            enabled=self._use_server_cache,
         )
-        return servermeta.get_or_fetch(key, _fetch)
+        return servermeta.get_or_fetch(key, _fetch, enabled=self._use_server_cache)
 
     @_check_version_compatibility(
         kwarg_use_constraints={

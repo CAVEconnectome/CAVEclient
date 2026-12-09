@@ -38,8 +38,8 @@ class InfoServiceClient(ClientBaseWithDatastack):
         pool_maxsize=None,
         pool_block=None,
         over_client=None,
-        server_cache=None,
         info_cache=None,
+        server_cache=None,
     ):
         if server_address is None:
             server_address = default_global_server_address
@@ -169,6 +169,7 @@ class InfoServiceClient(ClientBaseWithDatastack):
                         self._server_address,
                         datastack_name,
                         self.session.headers,
+                        enabled=self._use_server_cache,
                     ),
                     _fetch,
                     enabled=self._use_server_cache,

@@ -77,8 +77,8 @@ class L2CacheClient(ClientBase):
         pool_maxsize=None,
         pool_block=None,
         over_client=None,
-        server_cache=None,
         verify=True,
+        server_cache=None,
     ):
         if auth_client is None:
             auth_client = AuthClient()

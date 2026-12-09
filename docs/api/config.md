@@ -18,10 +18,10 @@ title: Configuration
     options:
         show_root_heading: true
 
-::: caveclient.invalidate
+::: caveclient.invalidate_server_cache
     options:
         show_root_heading: true
 
-::: caveclient.refresh
+::: caveclient.refresh_server_cache
     options:
         show_root_heading: true

@@ -36,9 +36,9 @@ class CAVEclient(object):
         pool_block=None,
         desired_resolution=None,
         info_cache=None,
-        server_cache=None,
         write_server_cache=True,
         version: Optional[int] = None,
+        server_cache=None,
     ):
         """A manager for all clients sharing common datastack and authentication information.
 
@@ -97,9 +97,12 @@ class CAVEclient(object):
             If given, should be a list or array of the desired resolution you want queries returned in
             useful for materialization queries.
         server_cache: bool or None, optional
-            Whether this client should use the process-wide cache of server
-            metadata. None (the default) follows `caveclient.enable_server_cache`;
-            True or False forces it on or off for this client alone.
+            Whether this client shares the process-wide cache of server
+            metadata with other clients. None (the default) follows
+            `caveclient.enable_server_cache`; True or False forces it on or off
+            for this client alone. Materialization table and version metadata
+            are memoized either way, but when sharing is off they are keyed by
+            this client's auth token.
         info_cache: dict or None, optional
             Pre-computed info cache, bypassing the lookup of datastack info from the info service. Should only be used in cases where this information is cached and thus repetitive lookups can be avoided.
         write_server_cache: bool, optional
@@ -295,9 +298,12 @@ class CAVEclientGlobal(object):
         pool_block: bool or None, optional
             If True, prevents the number of threads in a requests pool from exceeding the max size. Optional, uses requests defaults (False) if None.
         server_cache: bool or None, optional
-            Whether this client should use the process-wide cache of server
-            metadata. None (the default) follows `caveclient.enable_server_cache`;
-            True or False forces it on or off for this client alone.
+            Whether this client shares the process-wide cache of server
+            metadata with other clients. None (the default) follows
+            `caveclient.enable_server_cache`; True or False forces it on or off
+            for this client alone. Materialization table and version metadata
+            are memoized either way, but when sharing is off they are keyed by
+            this client's auth token.
         info_cache: dict or None, optional
             Pre-computed info cache, bypassing the lookup of datastack info from the info service. Should only be used in cases where this information is cached and thus repetitive lookups can be avoided.
 
@@ -463,8 +469,8 @@ class CAVEclientFull(CAVEclientGlobal):
         pool_block=None,
         desired_resolution=None,
         info_cache=None,
-        server_cache=None,
         version: Optional[int] = None,
+        server_cache=None,
     ):
         """A manager for all clients sharing common datastack and authentication information.
 
@@ -517,9 +523,12 @@ class CAVEclientFull(CAVEclientGlobal):
             If given, should be a list or array of the desired resolution you want queries returned in
             useful for materialization queries.
         server_cache: bool or None, optional
-            Whether this client should use the process-wide cache of server
-            metadata. None (the default) follows `caveclient.enable_server_cache`;
-            True or False forces it on or off for this client alone.
+            Whether this client shares the process-wide cache of server
+            metadata with other clients. None (the default) follows
+            `caveclient.enable_server_cache`; True or False forces it on or off
+            for this client alone. Materialization table and version metadata
+            are memoized either way, but when sharing is off they are keyed by
+            this client's auth token.
         info_cache: dict or None, optional
             Pre-computed info cache, bypassing the lookup of datastack info from the info service. Should only be used in cases where this information is cached and thus repetitive lookups can be avoided.
         version:

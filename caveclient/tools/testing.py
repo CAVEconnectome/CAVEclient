@@ -4,7 +4,7 @@ from typing import Optional
 
 from packaging.version import Version
 
-from .. import endpoints
+from .. import endpoints, servermeta
 from ..frameworkclient import CAVEclient
 
 try:
@@ -529,6 +529,10 @@ def CAVEclientMock(
             responses.GET, schema_apiv_url, json=schema_api_versions, status=200
         )
 
+        # Some metadata is memoized process-wide even with `server_cache=False`;
+        # start every mock clean so one test's mocked metadata cannot leak into
+        # the next.
+        servermeta.invalidate_server_cache()
         client = CAVEclient(
             datastack_name=datastack_name,
             server_address=global_server,

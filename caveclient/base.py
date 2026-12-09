@@ -331,7 +331,8 @@ class ClientBase(object):
         Looked up on first access rather than at construction. `None` means the
         server does not report a version.
         """
-        if self.__server_version is _UNSET:
+        # getattr: a client pickled before this attribute existed lacks it.
+        if getattr(self, "_ClientBase__server_version", _UNSET) is _UNSET:
             self.__server_version = self._get_version()
         return self.__server_version
 

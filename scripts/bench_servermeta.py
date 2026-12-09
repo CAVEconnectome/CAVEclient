@@ -133,7 +133,7 @@ def _set_cache(enabled):
         servermeta.enable_server_cache()
     else:
         servermeta.disable_server_cache()
-    servermeta.invalidate()
+    servermeta.invalidate_server_cache()
     return True
 
 

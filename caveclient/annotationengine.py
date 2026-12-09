@@ -40,8 +40,8 @@ class AnnotationClient(ClientBase):
         pool_maxsize=None,
         pool_block=None,
         over_client=None,
-        server_cache=None,
         schema_client=None,
+        server_cache=None,
     ):
         """
         Parameters

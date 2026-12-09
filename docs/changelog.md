@@ -31,11 +31,12 @@ title: Changelog
 
     Two lifetimes cover everything: `ttl_slow` (twelve hours by default) for
     values that change only on deployment or reconfiguration, and `ttl_fast`
-    (ten minutes) for the list of materialization versions. `disable_server_cache()`
-    turns caching off and drops entries. Use `caveclient.invalidate()` to drop
-    everything, or `invalidate(server_address=...)` for one server, after a
+    (ten minutes) for the list of materialization versions and their metadata.
+    `disable_server_cache()` turns caching off and drops entries. Use
+    `caveclient.invalidate_server_cache()` to drop everything, or
+    `invalidate_server_cache(server_address=...)` for one server, after a
     stale-metadata error rather than waiting out the lifetime.
-    `caveclient.refresh(client)` does the same and then rebuilds the client's
+    `caveclient.refresh_server_cache(client)` does the same and then rebuilds the client's
     sub-clients, so API version negotiation is repeated; references held to the
     old sub-client objects are not updated. Individual clients can override the
     process-wide switch with `CAVEclient(..., server_cache=True)`.
@@ -63,11 +64,18 @@ title: Changelog
     other client was reading. Payloads are now copied, and mirror-specific requests
     bypass the cache.
 
-- Fixed: `get_table_metadata`, `get_tables_metadata` and `get_versions_metadata`
-    keyed their twelve-hour caches on the client instance, pinning whole client
-    graphs -- sessions included -- for the lifetime of the entry. They now live in
-    the shared cache, keyed on server, datastack, version and table, and are
-    cached whether or not the cache is enabled; `ttl_slow` controls their lifetime.
+- Fixed: `get_table_metadata` and `get_versions_metadata` keyed their
+    twelve-hour caches on the client instance, pinning whole client graphs --
+    sessions included -- for the lifetime of the entry. They, and
+    `get_tables_metadata`, now live in the process-wide store keyed on server,
+    datastack, version and table, and are memoized whether or not the cache is
+    enabled. With the cache off (the default, or `server_cache=False`), their
+    keys also carry the auth token, so one user's answer is never served to
+    another; previously `get_tables_metadata` was shared across tokens.
+
+- `get_versions_metadata` is now kept for ten minutes (`ttl_fast`) rather than
+    twelve hours, so a newly materialized or expired version is picked up
+    promptly -- including by `live_query`, which uses it to choose a base version.
 
 - Requires `cachetools >= 6.0.0`.
 
