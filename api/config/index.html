@@ -758,6 +758,42 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#caveclient.enable_server_cache" class="md-nav__link">
+    <span class="md-ellipsis">
+      enable_server_cache
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#caveclient.disable_server_cache" class="md-nav__link">
+    <span class="md-ellipsis">
+      disable_server_cache
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#caveclient.invalidate_server_cache" class="md-nav__link">
+    <span class="md-ellipsis">
+      invalidate_server_cache
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#caveclient.refresh_server_cache" class="md-nav__link">
+    <span class="md-ellipsis">
+      refresh_server_cache
+    </span>
+  </a>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -1125,6 +1161,342 @@ default value.</p>
             <td>
               <div class="doc-md-description">
                 <p>Dictionary of current default values for session configuration.</p>
+              </div>
+            </td>
+          </tr>
+      </tbody>
+    </table>
+
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
+<h2 id="caveclient.enable_server_cache" class="doc doc-heading">
+            <code class="highlight language-python"><span class="n">caveclient</span><span class="o">.</span><span class="n">enable_server_cache</span><span class="p">(</span><span class="n">ttl_slow</span><span class="o">=</span><span class="mi">43200</span><span class="p">,</span> <span class="n">ttl_fast</span><span class="o">=</span><span class="mi">600</span><span class="p">,</span> <span class="n">token_scoped</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">maxsize</span><span class="o">=</span><span class="mi">512</span><span class="p">)</span></code>
+
+<a href="#caveclient.enable_server_cache" class="headerlink" title="Permanent link">&para;</a></h2>
+
+
+    <div class="doc doc-contents first">
+
+        <p>Turn on process-wide caching of server metadata.</p>
+<p>Call once at startup, before building clients. With the cache on, the API
+versions a service speaks, the version it runs, and a datastack's info
+record are looked up once per process rather than once per client. Calling
+again replaces the settings and drops every cached entry.</p>
+
+
+<p><span class="doc-section-title">Parameters:</span></p>
+    <table>
+      <thead>
+        <tr>
+          <th>Name</th>
+          <th>Type</th>
+          <th>Description</th>
+          <th>Default</th>
+        </tr>
+      </thead>
+      <tbody>
+          <tr class="doc-section-item">
+            <td>
+                <code>ttl_slow</code>
+            </td>
+            <td>
+                  <code><a class="autorefs autorefs-external" title="typing.Optional" href="https://docs.python.org/3/library/typing.html#typing.Optional">Optional</a>[<a class="autorefs autorefs-external" href="https://docs.python.org/3/builtins/functions.html#float">float</a>]</code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>Seconds to keep slow-changing values: API versions, service versions,
+the datastack info payload, and table metadata. Twelve hours by default,
+since these change only when a service is deployed or a datastack is
+reconfigured, and <code>invalidate_server_cache</code> or <code>refresh_server_cache</code>
+covers those.</p>
+              </div>
+            </td>
+            <td>
+                  <code>43200</code>
+            </td>
+          </tr>
+          <tr class="doc-section-item">
+            <td>
+                <code>ttl_fast</code>
+            </td>
+            <td>
+                  <code><a class="autorefs autorefs-external" title="typing.Optional" href="https://docs.python.org/3/library/typing.html#typing.Optional">Optional</a>[<a class="autorefs autorefs-external" href="https://docs.python.org/3/builtins/functions.html#float">float</a>]</code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>Seconds to keep fast-changing values: the list of available
+materialization versions and their metadata, which change as versions
+are materialized and expire. Ten minutes by default.</p>
+              </div>
+            </td>
+            <td>
+                  <code>600</code>
+            </td>
+          </tr>
+          <tr class="doc-section-item">
+            <td>
+                <code>token_scoped</code>
+            </td>
+            <td>
+                  <code><a class="autorefs autorefs-external" href="https://docs.python.org/3/builtins/functions.html#bool">bool</a></code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>Whether to key every datastack-scoped entry by auth token as well as by
+datastack. Off by default: one lookup is shared by every user in the
+process. Turn it on when tokens in a single process have <em>different</em>
+permissions on the same datastack.</p>
+              </div>
+            </td>
+            <td>
+                  <code>False</code>
+            </td>
+          </tr>
+          <tr class="doc-section-item">
+            <td>
+                <code>maxsize</code>
+            </td>
+            <td>
+                  <code><a class="autorefs autorefs-external" href="https://docs.python.org/3/builtins/functions.html#int">int</a></code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>Maximum entries per kind of metadata before least-recently-used
+eviction. Scale this up if the process serves many distinct datastacks
+or, with <code>token_scoped</code>, many users.</p>
+              </div>
+            </td>
+            <td>
+                  <code>512</code>
+            </td>
+          </tr>
+      </tbody>
+    </table>
+
+
+<details class="note" open>
+  <summary>Notes</summary>
+  <p>A TTL of 0 or None disables storage for that kind of entry while still
+collapsing concurrent duplicate lookups into one request.</p>
+</details>
+
+<details class="warning" open>
+  <summary>Warnings</summary>
+  <p>With caching enabled, the info service is not consulted for every client
+built, so a caller whose token lacks access to a datastack still gets a
+working client and can read the cached info payload (segmentation and image
+source paths, table names) and materialization version history. Data
+requests still carry that caller's own token and are refused as usual.</p>
+<p>Enable caching only in processes that check datastack authorization
+themselves before building a client. The intended setting is a service
+endpoint guarded by an authorization decorator, which then uses the client to
+reach other CAVE services on the user's behalf. In a process that serves
+users with differing permissions and cannot make that check, set
+<code>token_scoped=True</code> or leave caching off.</p>
+</details>
+
+<details class="see-also" open>
+  <summary>See Also</summary>
+  <p><a class="autorefs autorefs-internal" title="caveclient.disable_server_cache()" href="#caveclient.disable_server_cache">caveclient.disable_server_cache</a>
+<a class="autorefs autorefs-internal" title="caveclient.invalidate_server_cache(server_address=None)" href="#caveclient.invalidate_server_cache">caveclient.invalidate_server_cache</a>
+<a class="autorefs autorefs-internal" title="caveclient.refresh_server_cache(client=None, server_address=None)" href="#caveclient.refresh_server_cache">caveclient.refresh_server_cache</a></p>
+</details>
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
+<h2 id="caveclient.disable_server_cache" class="doc doc-heading">
+            <code class="highlight language-python"><span class="n">caveclient</span><span class="o">.</span><span class="n">disable_server_cache</span><span class="p">()</span></code>
+
+<a href="#caveclient.disable_server_cache" class="headerlink" title="Permanent link">&para;</a></h2>
+
+
+    <div class="doc doc-contents first">
+
+        <p>Turn off process-wide caching of server metadata.</p>
+<p>Drops every cached entry and restores the default settings. Materialization
+table and version metadata continue to be memoized with the default
+lifetimes, as they were before the cache existed, but keyed by auth token
+so they are not shared between callers.</p>
+
+
+<details class="see-also" open>
+  <summary>See Also</summary>
+  <p><a class="autorefs autorefs-internal" title="caveclient.enable_server_cache(ttl_slow=43200, ttl_fast=600, token_scoped=False, maxsize=512)" href="#caveclient.enable_server_cache">caveclient.enable_server_cache</a></p>
+</details>
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
+<h2 id="caveclient.invalidate_server_cache" class="doc doc-heading">
+            <code class="highlight language-python"><span class="n">caveclient</span><span class="o">.</span><span class="n">invalidate_server_cache</span><span class="p">(</span><span class="n">server_address</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span></code>
+
+<a href="#caveclient.invalidate_server_cache" class="headerlink" title="Permanent link">&para;</a></h2>
+
+
+    <div class="doc doc-contents first">
+
+        <p>Drop cached server metadata so the next lookup goes upstream.</p>
+<p>Use this after a stale-metadata error to force a cold rebuild and retry,
+rather than waiting out the time-to-live.</p>
+
+
+<p><span class="doc-section-title">Parameters:</span></p>
+    <table>
+      <thead>
+        <tr>
+          <th>Name</th>
+          <th>Type</th>
+          <th>Description</th>
+          <th>Default</th>
+        </tr>
+      </thead>
+      <tbody>
+          <tr class="doc-section-item">
+            <td>
+                <code>server_address</code>
+            </td>
+            <td>
+                  <code><a class="autorefs autorefs-external" title="typing.Optional" href="https://docs.python.org/3/library/typing.html#typing.Optional">Optional</a>[<a class="autorefs autorefs-external" href="https://docs.python.org/3/builtins/stdtypes.html#str">str</a>]</code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>Limit to entries for this server. By default, everything is dropped;
+a cold rebuild costs one request per kind of metadata, so that is
+rarely worth narrowing.</p>
+              </div>
+            </td>
+            <td>
+                  <code>None</code>
+            </td>
+          </tr>
+      </tbody>
+    </table>
+
+
+    <p><span class="doc-section-title">Returns:</span></p>
+    <table>
+      <thead>
+        <tr>
+          <th>Type</th>
+          <th>Description</th>
+        </tr>
+      </thead>
+      <tbody>
+          <tr class="doc-section-item">
+            <td>
+                  <code><a class="autorefs autorefs-external" href="https://docs.python.org/3/builtins/functions.html#int">int</a></code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>Number of entries removed.</p>
+              </div>
+            </td>
+          </tr>
+      </tbody>
+    </table>
+
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
+<h2 id="caveclient.refresh_server_cache" class="doc doc-heading">
+            <code class="highlight language-python"><span class="n">caveclient</span><span class="o">.</span><span class="n">refresh_server_cache</span><span class="p">(</span><span class="n">client</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">server_address</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span></code>
+
+<a href="#caveclient.refresh_server_cache" class="headerlink" title="Permanent link">&para;</a></h2>
+
+
+    <div class="doc doc-contents first">
+
+        <p>Drop cached metadata and, given a client, immediately re-prime it.</p>
+<p>Invalidation alone cannot refetch, because the cache holds no credentials.
+Passing a client rebuilds the sub-clients it has already constructed, so that
+API version negotiation is repeated and each service's version is looked up
+again using that client's token. The rebuilt sub-clients are new objects:
+a reference held to, say, <code>client.materialize</code> from before the call is not
+refreshed and should be re-read from the client.</p>
+
+
+<p><span class="doc-section-title">Parameters:</span></p>
+    <table>
+      <thead>
+        <tr>
+          <th>Name</th>
+          <th>Type</th>
+          <th>Description</th>
+          <th>Default</th>
+        </tr>
+      </thead>
+      <tbody>
+          <tr class="doc-section-item">
+            <td>
+                <code>client</code>
+            </td>
+            <td>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>A <code>CAVEclient</code> whose already-built sub-clients should be rebuilt.</p>
+              </div>
+            </td>
+            <td>
+                  <code>None</code>
+            </td>
+          </tr>
+          <tr class="doc-section-item">
+            <td>
+                <code>server_address</code>
+            </td>
+            <td>
+                  <code><a class="autorefs autorefs-external" title="typing.Optional" href="https://docs.python.org/3/library/typing.html#typing.Optional">Optional</a>[<a class="autorefs autorefs-external" href="https://docs.python.org/3/builtins/stdtypes.html#str">str</a>]</code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>Limit to entries for this server.</p>
+              </div>
+            </td>
+            <td>
+                  <code>None</code>
+            </td>
+          </tr>
+      </tbody>
+    </table>
+
+
+    <p><span class="doc-section-title">Returns:</span></p>
+    <table>
+      <thead>
+        <tr>
+          <th>Type</th>
+          <th>Description</th>
+        </tr>
+      </thead>
+      <tbody>
+          <tr class="doc-section-item">
+            <td>
+                  <code><a class="autorefs autorefs-external" href="https://docs.python.org/3/builtins/functions.html#int">int</a></code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>Number of entries removed.</p>
               </div>
             </td>
           </tr>

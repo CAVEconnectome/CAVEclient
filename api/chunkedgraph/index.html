@@ -1060,6 +1060,15 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#caveclient.chunkedgraph.ChunkedGraphClient.reset_server_version" class="md-nav__link">
+    <span class="md-ellipsis">
+      reset_server_version
+    </span>
+  </a>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -1647,6 +1656,14 @@
                 </div>
               </td>
             </tr>
+            <tr class="doc-section-item">
+              <td><code><a class="autorefs autorefs-internal" title="reset_server_version() (caveclient.chunkedgraph.ChunkedGraphClient.reset_server_version)" href="#caveclient.chunkedgraph.ChunkedGraphClient.reset_server_version">reset_server_version</a></code></td>
+              <td>
+                <div class="doc-md-description">
+                  <p>Discard this client's memoized server version and look it up again.</p>
+                </div>
+              </td>
+            </tr>
       </tbody>
     </table>
 
@@ -1847,6 +1864,8 @@ current time.</p>
         <p>The version of the service running on the remote server. Note that this
 refers to the software running on the server and has nothing to do with the
 version of the datastack itself.</p>
+<p>Looked up on first access rather than at construction. <code>None</code> means the
+server does not report a version.</p>
 
     </div>
 
@@ -5085,6 +5104,24 @@ root IDs at <code>timestamp_past</code>/<code>timestamp_future</code>.</p>
           </tr>
       </tbody>
     </table>
+
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
+<h2 id="caveclient.chunkedgraph.ChunkedGraphClient.reset_server_version" class="doc doc-heading">
+            <code class="highlight language-python"><span class="n">reset_server_version</span><span class="p">()</span></code>
+
+<a href="#caveclient.chunkedgraph.ChunkedGraphClient.reset_server_version" class="headerlink" title="Permanent link">&para;</a></h2>
+
+
+    <div class="doc doc-contents ">
+
+        <p>Discard this client's memoized server version and look it up again.</p>
 
 
     </div>

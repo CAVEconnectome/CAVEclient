@@ -74,7 +74,7 @@
     <div data-md-component="skip">
       
         
-        <a href="#caveclient.annotationengine.AnnotationClient.server_version" class="md-skip">
+        <a href="#caveclient.annotationengine.AnnotationClient._server_version" class="md-skip">
           Skip to content
         </a>
       
@@ -709,6 +709,15 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#caveclient.annotationengine.AnnotationClient._server_version" class="md-nav__link">
+    <span class="md-ellipsis">
+      _server_version
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#caveclient.annotationengine.AnnotationClient.server_version" class="md-nav__link">
     <span class="md-ellipsis">
       server_version
@@ -811,6 +820,15 @@
   <a href="#caveclient.annotationengine.AnnotationClient.raise_for_status" class="md-nav__link">
     <span class="md-ellipsis">
       raise_for_status
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#caveclient.annotationengine.AnnotationClient.reset_server_version" class="md-nav__link">
+    <span class="md-ellipsis">
+      reset_server_version
     </span>
   </a>
   
@@ -1351,6 +1369,14 @@
               </td>
             </tr>
             <tr class="doc-section-item">
+              <td><code><a class="autorefs autorefs-internal" title="reset_server_version() (caveclient.annotationengine.AnnotationClient.reset_server_version)" href="#caveclient.annotationengine.AnnotationClient.reset_server_version">reset_server_version</a></code></td>
+              <td>
+                <div class="doc-md-description">
+                  <p>Discard this client's memoized server version and look it up again.</p>
+                </div>
+              </td>
+            </tr>
+            <tr class="doc-section-item">
               <td><code><a class="autorefs autorefs-internal" title="stage_annotations(table_name=None, schema_name=None, update=False, id_field=False, table_resolution=None, annotation_resolution=None) (caveclient.annotationengine.AnnotationClient.stage_annotations)" href="#caveclient.annotationengine.AnnotationClient.stage_annotations">stage_annotations</a></code></td>
               <td>
                 <div class="doc-md-description">
@@ -1439,6 +1465,28 @@
 
 
 
+<h2 id="caveclient.annotationengine.AnnotationClient._server_version" class="doc doc-heading">
+            <code class="highlight language-python"><span class="n">_server_version</span></code>
+
+  <span class="doc doc-labels">
+      <small class="doc doc-label doc-label-property"><code>property</code></small>
+  </span>
+
+<a href="#caveclient.annotationengine.AnnotationClient._server_version" class="headerlink" title="Permanent link">&para;</a></h2>
+
+
+    <div class="doc doc-contents ">
+
+        <p>Backwards-compatible alias for <code>server_version</code>.</p>
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-attribute">
+
+
+
 <h2 id="caveclient.annotationengine.AnnotationClient.server_version" class="doc doc-heading">
             <code class="highlight language-python"><span class="n">server_version</span></code>
 
@@ -1454,6 +1502,8 @@
         <p>The version of the service running on the remote server. Note that this
 refers to the software running on the server and has nothing to do with the
 version of the datastack itself.</p>
+<p>Looked up on first access rather than at construction. <code>None</code> means the
+server does not report a version.</p>
 
     </div>
 
@@ -2652,6 +2702,24 @@ which needed to go into a schema with a position column called 'pt')</p>
     <div class="doc doc-contents ">
 
         <p>Raises <a class="autorefs autorefs-external" href="https://requests.readthedocs.io/en/latest/api/#requests.HTTPError">requests.HTTPError</a>, if one occurred.</p>
+
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
+<h2 id="caveclient.annotationengine.AnnotationClient.reset_server_version" class="doc doc-heading">
+            <code class="highlight language-python"><span class="n">reset_server_version</span><span class="p">()</span></code>
+
+<a href="#caveclient.annotationengine.AnnotationClient.reset_server_version" class="headerlink" title="Permanent link">&para;</a></h2>
+
+
+    <div class="doc doc-contents ">
+
+        <p>Discard this client's memoized server version and look it up again.</p>
 
 
     </div>

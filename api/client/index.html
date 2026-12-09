@@ -1390,6 +1390,26 @@ useful for materialization queries.</p>
           </tr>
           <tr class="doc-section-item">
             <td>
+                <code>server_cache</code>
+            </td>
+            <td>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>Whether this client shares the process-wide cache of server
+metadata with other clients. None (the default) follows
+<code>caveclient.enable_server_cache</code>; True or False forces it on or off
+for this client alone. Materialization table and version metadata
+are memoized either way, but when sharing is off they are keyed by
+this client's auth token.</p>
+              </div>
+            </td>
+            <td>
+                  <code>None</code>
+            </td>
+          </tr>
+          <tr class="doc-section-item">
+            <td>
                 <code>info_cache</code>
             </td>
             <td>
