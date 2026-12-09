@@ -9,6 +9,7 @@ from caveclient.tools.testing import (
     TEST_LOCAL_SERVER,
     CAVEclientMock,
     default_info,
+    get_table_name,
 )
 
 from .conftest import (
@@ -232,3 +233,4 @@ def test_segmentation_source_trailing_slash():
     )
     client = CAVEclientMock(info_file=info, chunkedgraph=True)
     assert client.chunkedgraph.table_name == "test_table"
+    assert get_table_name(info) == "test_table"
