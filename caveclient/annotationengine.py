@@ -10,11 +10,18 @@ try:
 except ImportError:
     tqdm = None
 
+from datetime import datetime
+
 from .auth import AuthClient
-from .base import BaseEncoder, ClientBase, _api_endpoints, _check_version_compatibility, handle_response
+from .base import (
+    BaseEncoder,
+    ClientBase,
+    _api_endpoints,
+    _check_version_compatibility,
+    handle_response,
+)
 from .endpoints import annotation_api_versions, annotation_common
 from .tools import stage
-from datetime import datetime
 
 SERVER_KEY = "ae_server_address"
 
