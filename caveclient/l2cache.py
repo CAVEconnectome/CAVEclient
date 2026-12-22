@@ -17,15 +17,20 @@ from .endpoints import (
 SERVER_KEY = "l2cache_server_address"
 
 
+def _is_missing(x):
+    """True for the null left in place of an attribute the cache has no value for."""
+    return x is None or isinstance(x, float)
+
+
 def _flatten_rep_coord(x):
-    if isinstance(x, float):
-        x = np.empty(3)
+    if _is_missing(x):
+        x = np.full(3, np.nan)
     return pd.Series(x, index=["rep_coord_nm_x", "rep_coord_nm_y", "rep_coord_nm_z"])
 
 
 def _flatten_pca(x):
-    if isinstance(x, float):
-        x = np.empty((3, 3))
+    if _is_missing(x):
+        x = np.full((3, 3), np.nan)
     return pd.Series(
         np.array(x).flatten(),
         index=[
@@ -43,14 +48,14 @@ def _flatten_pca(x):
 
 
 def _flatten_pca_val(x):
-    if isinstance(x, float):
-        x = np.empty(3)
+    if _is_missing(x):
+        x = np.full(3, np.nan)
     return pd.Series(x, index=["pca_val_0", "pca_val_1", "pca_val_2"])
 
 
 def _flatten_chunk_intersect_count(x):
-    if isinstance(x, float):
-        x = np.empty((2, 3))
+    if _is_missing(x):
+        x = np.full((2, 3), np.nan)
     return pd.Series(
         np.array(x).flatten(),
         index=[
