@@ -1,6 +1,13 @@
 ---
 title: Changelog
 ---
+## Unreleased
+
+- Fixed `client.l2cache.get_l2data_table` filling in arbitrary numbers for
+    attributes the L2 cache has no value for. The columns split out of
+    `rep_coord_nm`, `pca`, `pca_val` and `chunk_intersect_count` came from
+    uninitialized memory in that case, and are now NaN.
+
 ## 8.3.0 (unreleased)
 
 - Server metadata -- the software version a service reports, the API versions it
