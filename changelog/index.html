@@ -72,7 +72,7 @@
     <div data-md-component="skip">
       
         
-        <a href="#830-unreleased" class="md-skip">
+        <a href="#unreleased" class="md-skip">
           Skip to content
         </a>
       
@@ -661,6 +661,15 @@
       Table of contents
     </label>
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#unreleased" class="md-nav__link">
+    <span class="md-ellipsis">
+      Unreleased
+    </span>
+  </a>
+  
+</li>
       
         <li class="md-nav__item">
   <a href="#830-unreleased" class="md-nav__link">
@@ -1271,6 +1280,13 @@
 
   <h1>Changelog</h1>
 
+<h3 id="unreleased">Unreleased<a class="headerlink" href="#unreleased" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Fixed <code>client.l2cache.get_l2data_table</code> filling in arbitrary numbers for
+    attributes the L2 cache has no value for. The columns split out of
+    <code>rep_coord_nm</code>, <code>pca</code>, <code>pca_val</code> and <code>chunk_intersect_count</code> came from
+    uninitialized memory in that case, and are now NaN.</li>
+</ul>
 <h3 id="830-unreleased">8.3.0 (unreleased)<a class="headerlink" href="#830-unreleased" title="Permanent link">&para;</a></h3>
 <ul>
 <li>
