@@ -18,8 +18,8 @@ SERVER_KEY = "l2cache_server_address"
 
 
 def _is_missing(x):
-    """True for the null left in place of an attribute the cache has no value for."""
-    return x is None or isinstance(x, float)
+    """True if the cache has no value for an attribute (absent or null)."""
+    return pd.api.types.is_scalar(x) and pd.isna(x)
 
 
 def _flatten_rep_coord(x):
